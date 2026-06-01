@@ -134,11 +134,20 @@ h1{
 #restartBtn:hover{
     background:#0066ff;
 }
+#visitorCount{
+    color: rgb(0, 195, 255);          /* 글자색 */
+    font-size: 18px;      /* 크기 */
+    font-weight: bold;    /* 굵게 */
+    text-shadow: none;    /* 흐림(그림자) 제거 */
+    margin-left: 10px;    /* 제목과 간격 */
+}
 </style>
 </head>
 <body>
 
-<h1> 똥을 피하고 돈을 먹자 </h1>
+<h1> 똥을 피하고 돈을 먹자 
+    <span id="visitorCount">방문자: 0</span>
+</h1>
 
 <div id="game">
     <div id="ui-layer">
@@ -156,11 +165,12 @@ h1{
         <div id="rankingContent">
             <h2>당신은 똥을 맞았습니다.</h2>
             <div id="finalScore"></div>
+            <button id="restartBtn">다시 시작</button>
             <h3>명예의 전당(전체 랭킹)</h3>
             <ol id="allRanking"><li>불러오는 중...</li></ol>
             <h3>똥 잘 피한 사람(오늘의 랭킹)</h3>
             <ol id="todayRanking"><li>불러오는 중...</li></ol>
-            <button id="restartBtn">다시 시작</button>
+            
         </div>
     </div>
 </div>
@@ -183,7 +193,7 @@ if(!username){
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, push, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, push, onValue, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyDZPkN3bdDgUuFDPlP4-9QuJ24gSSxzBCw",
@@ -198,7 +208,18 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+const visitorRef = ref(db, "visitors");
 
+get(visitorRef).then(snapshot => {
+    let count = snapshot.val() || 0;
+
+    count++;
+
+    set(visitorRef, count);
+
+    document.getElementById("visitorCount").innerText =
+        `방문자: ${count}`;
+});
 const game = document.getElementById("game");
 const player = document.getElementById("player");
 const startScreen = document.getElementById("startScreen");
@@ -237,7 +258,7 @@ function loadRankings(){
 
         const allSorted = [...rankings]
             .sort((a,b)=> b.score - a.score)
-            .slice(0,5);
+            .slice(0,10);
 
         allRanking.innerHTML = "";
         allSorted.forEach(r=>{
@@ -246,17 +267,29 @@ function loadRankings(){
             allRanking.appendChild(li);
         });
 
-        const todaySorted = rankings
-            .filter(r=> r.date === today)
-            .sort((a,b)=> b.score - a.score)
-            .slice(0,5);
+       const todayRankings = rankings.filter(r => r.date === today);
 
-        todayRanking.innerHTML = "";
-        todaySorted.forEach(r=>{
-            const li = document.createElement("li");
-            li.innerText = `${r.name} - ${r.score}개`;
-            todayRanking.appendChild(li);
-        });
+const bestScores = {};
+
+todayRankings.forEach(r => {
+    if (
+        !bestScores[r.name] ||
+        r.score > bestScores[r.name].score
+    ) {
+        bestScores[r.name] = r;
+    }
+});
+
+const todaySorted = Object.values(bestScores)
+    .sort((a,b) => b.score - a.score);
+
+todayRanking.innerHTML = "";
+
+todaySorted.forEach(r => {
+    const li = document.createElement("li");
+    li.innerText = `${r.name} - ${r.score}개`;
+    todayRanking.appendChild(li);
+});
     });
 }
 
